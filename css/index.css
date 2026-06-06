@@ -1,0 +1,528 @@
+:root {
+    --bc: #222;
+    --bc0: #333;
+    --bc1: #555;
+    --c: #999;
+    --c0: #ccc;
+}
+
+html,
+body,
+#app {
+    height: 100vh;
+    width: 100vw;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    position: fixed;
+}
+
+* {
+    outline: none;
+    user-select: none;
+    transition: all 400ms;
+}
+
+#app {
+    background-color: var(--bc);
+}
+
+#main {
+    text-align: left;
+    color: var(--c);
+    text-shadow: 0 0 5px var(--c);
+    padding: 10px;
+    box-sizing: border-box;
+    width: calc(100% - 20px);
+    position: fixed;
+    top: 50px;
+    border-radius: 20px;
+    max-width: 1000px;
+    align-self: center;
+    justify-self: center;
+}
+h1 {
+    margin-left: 15px;
+    font-size: 150%;
+    display: inline-block;
+}
+
+h1:hover {
+    color: var(--c0);
+    text-shadow: 0 0 10px var(--c0);
+    font-size: 175%;
+}
+
+.darkstring {
+  display: inline-block;
+  opacity: 0;
+  font-size: 90%;
+  transform: scale(0);
+  width: 0;
+}
+
+h1:hover + .darkstring {
+  opacity: 1;
+  transform: scale(1);
+  width: 50px;
+}
+
+input,
+textarea {
+    display: block;
+    width: calc(100% - 20px);
+    border-radius: 20px;
+    height: 50px;
+    border: none;
+    padding: 5px;
+    padding-left: 15px;
+    background-color: var(--bc0);
+    color: var(--c);
+    line-height: 20px;
+    font-weight: 500;
+    font-size: 90%;
+    box-shadow: 0 0 5px var(--bc0);
+    text-shadow: 0 0 1px var(--c);
+    margin-bottom: 25px;
+}
+
+input[type="button"] {
+    height: 60px;
+    text-align: center;
+    line-height: 60px;
+    padding: 0;
+    width: 100%;
+    font-size: 100%;
+}
+
+textarea {
+    min-height: 50px;
+    height: 20vh;
+}
+
+textarea:focus,
+input:not(input[type="button"]):focus,
+input[type="button"]:active {
+    background-color: var(--bc1);
+    box-shadow: 0 0 5px var(--bc1);
+    font-size: 100%;
+}
+
+input[type="button"]:active {
+  transform: scale(1.05);
+}
+
+#settings {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.settings-overlay {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(2px);
+}
+
+.settings-panel {
+    position: absolute;
+    top: 110px;
+    left: 50%;
+    width: 65%;
+    max-width: 400px;
+    max-height: 80vh;
+    overflow-y: auto;
+    background-color: var(--bc0);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+    color: var(--c);
+}
+
+.settings-panel h2 {
+    margin-top: 0;
+    margin-bottom: 20px;
+    text-align: center;
+    color: var(--c0);
+    text-shadow: 0 0 5px var(--c0);
+}
+
+.setting-item {
+    margin-bottom: 20px;
+    padding: 15px;
+    background-color: var(--bc);
+    border-radius: 20px;
+}
+
+.setting-item label {
+    display: flex;
+    align-items: center;
+    font-weight: bold;
+    margin-bottom: 8px;
+    color: var(--c0);
+}
+
+.setting-item input[type="checkbox"] {
+    width: auto;
+    margin-right: 10px;
+}
+
+.setting-desc {
+    font-size: 0.9em;
+    color: var(--c);
+    margin-top: 8px;
+    line-height: 1.4;
+    opacity: 0.8;
+}
+
+.status-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.status {
+    padding: 4px 8px;
+    border-radius: 20px;
+    font-size: 0.85em;
+    font-weight: 500;
+}
+
+.status.success {
+    background-color: rgba(76, 175, 80, 0.2);
+    color: #4caf50;
+    border: 1px solid rgba(76, 175, 80, 0.3);
+}
+
+.status.error {
+    background-color: rgba(244, 67, 54, 0.2);
+    color: #f44336;
+    border: 1px solid rgba(244, 67, 54, 0.3);
+}
+
+.setting-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.row {
+    flex-direction: row;
+}
+
+.setting-actions button {
+    padding: 12px;
+    border: none;
+    border-radius: 20px;
+
+    font-weight: 500;
+    text-align: center;
+}
+
+.btn-primary {
+    background-color: var(--bc1);
+    color: var(--c0);
+}
+
+.btn-primary:active {
+    background-color: var(--c);
+    color: var(--bc);
+}
+
+.btn-secondary {
+    background-color: transparent;
+    color: var(--c);
+    border: 1px solid var(--bc1);
+    box-sizing: border-box;
+    width: 50%;
+}
+
+.btn-secondary:active {
+    background-color: var(--bc1);
+    color: var(--c0);
+}
+
+.btn-danger {
+    background-color: rgba(244, 67, 54, 0.1);
+    color: #f44336;
+    border: 1px solid rgba(244, 67, 54, 0.3);
+}
+
+.btn-danger:active {
+    background-color: rgba(244, 67, 54, 0.3);
+    color: white;
+}
+
+svg {
+    height: 25px;
+    width: 25px;
+    position: absolute;
+    right: 25px;
+    top: 25px;
+    border-radius: 100%;
+
+    background-color: var(--bc0);
+    box-shadow: 0 0 5px var(--bc0);
+    z-index: 1001; /* 确保在设置面板上方 */
+}
+
+svg:active {
+    background-color: var(--bc1);
+    box-shadow: 0 0 5px var(--bc1);
+    transform: rotate(90deg);
+}
+
+.apple-switch {
+    position: relative;
+    display: inline-block;
+    width: 51px;
+    height: 31px;
+    margin-right: 12px;
+}
+
+.apple-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.apple-slider {
+    position: absolute;
+
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--bc1);
+    border-radius: 34px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.apple-slider:before {
+    position: absolute;
+    content: "";
+    height: 27px;
+    width: 27px;
+    left: 2px;
+    bottom: 2px;
+    background-color: var(--c0);
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+input:checked + .apple-slider {
+    background-color: #34c759; /* 苹果绿色 */
+    box-shadow: 0 0 8px rgba(52, 199, 89, 0.5);
+}
+
+input:checked + .apple-slider:before {
+    transform: translateX(20px);
+    background-color: white;
+}
+
+/* 开关容器 */
+.switch-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.switch-container:last-child {
+    border-bottom: none;
+}
+
+.switch-content {
+    flex: 1;
+}
+
+.switch-label {
+    font-weight: 500;
+    color: var(--c0);
+    font-size: 16px;
+    margin-bottom: 4px;
+    display: block;
+}
+
+.switch-description {
+    font-size: 13px;
+    color: var(--c);
+    line-height: 1.4;
+    opacity: 0.8;
+    margin-top: 2px;
+}
+
+.ios-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 12px 0;
+}
+
+.toggle-label {
+    flex: 1;
+    padding-right: 20px;
+}
+
+.toggle-title {
+    display: block;
+    font-weight: 600;
+    color: var(--c0);
+    font-size: 16px;
+    margin-bottom: 3px;
+}
+
+.toggle-subtitle {
+    display: block;
+    font-size: 13px;
+    color: var(--c);
+    opacity: 0.8;
+    line-height: 1.4;
+}
+
+.toggle-container {
+    position: relative;
+    min-width: 51px;
+    height: 31px;
+    flex-shrink: 0;
+}
+
+/* iOS 切换开关轨道 */
+.ios-toggle-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 51px;
+    height: 31px;
+    border-radius: 31px;
+    background-color: var(--bc1);
+    box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.2);
+}
+
+/* iOS 切换开关手柄 */
+.ios-toggle-handle {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 27px;
+    height: 27px;
+    border-radius: 50%;
+    background-color: white;
+    box-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.3),
+        0 0 1px rgba(0, 0, 0, 0.1);
+    z-index: 2;
+}
+
+.ios-toggle-checkbox {
+  display: none;
+}
+
+/* 选中状态的轨道颜色 */
+.ios-toggle-checkbox:checked + .ios-toggle-label .ios-toggle-track {
+    background-color: #4cd964; /* iOS 绿色 */
+    opacity: 1;
+}
+
+/* 选中状态的手柄位置 */
+.ios-toggle-checkbox:checked + .ios-toggle-label .ios-toggle-handle {
+    transform: translateX(20px);
+    box-shadow:
+        0 2px 4px rgba(0, 0, 0, 0.2),
+        0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+/* 禁用状态 */
+.ios-toggle-checkbox:disabled + .ios-toggle-label .ios-toggle-track {
+    background-color: var(--bc);
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.ios-toggle-checkbox:disabled + .ios-toggle-label .ios-toggle-handle {
+    background-color: #f0f0f0;
+    box-shadow: none;
+}
+
+/* 点击效果 */
+.ios-toggle-label:active .ios-toggle-handle {
+    transform: scale(0.95);
+}
+
+.ios-toggle-checkbox:checked + .ios-toggle-label:active .ios-toggle-handle {
+    transform: translateX(20px) scale(0.95);
+}
+
+/* 切换容器的点击区域 */
+.ios-toggle-label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+
+    z-index: 3;
+}
+
+/* 悬停效果 */
+@media (hover: hover) {
+    .toggle-container:hover .ios-toggle-track {
+        background-color: var(--c);
+    }
+
+    .ios-toggle-checkbox:checked + .ios-toggle-label:hover .ios-toggle-track {
+        background-color: #3dc753; /* 稍微深一点的绿色 */
+    }
+}
+
+
+#names-selector {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  overflow-y: auto;
+  transform: translate(15px, 0px);
+  border-radius: 20px;
+  background-color: var(--bc0);
+  box-shadow: 0 0 5px var(--bc1);
+  padding: 10px;
+  min-width: 25%;
+  max-width: 90%;
+  max-height: 40px;
+}
+
+#name-input:focus + #names-selector, #names-selector:active {
+  opacity: 1;
+  pointer-events: all;
+  transform: translate(15px, -15px);
+  backdrop-filter: blur(5px);
+  background-color: var(--bc1);
+}
+
+.names-options {
+  margin: 5px;
+  border-radius: 20px;
+  text-shadow: 0 0 5px var(--c);
+  color: var(--c);
+  font-size: 90%;
+}
+
+.names-options:active {
+  font-size: 100%;
+  color: var(--c0);
+  text-shadow: 0 0 5px var(--c0);
+  font-weight: 600;
+}

@@ -1,0 +1,141 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1, user-scalable=no"
+        />
+        <title>P S Y</title>
+        <link href="css/index.css" rel="stylesheet" />
+    </head>
+    <body>
+        <div id="app">
+            <div id="main">
+                <svg
+                    @click="openSettings"
+                    t="1778646412784"
+                    class="icon"
+                    viewbox="0 0 1024 1024"
+                    version="1.1"
+                    xmlns="http://www.w3.org/2000/svg"
+                    p-id="1655"
+                    width="64"
+                    height="64"
+                >
+                    <path
+                        d="M469.333333 60.693333a85.333333 85.333333 0 0 1 85.333334 0l326.826666 188.714667a85.333333 85.333333 0 0 1 42.666667 73.898667v377.386666a85.333333 85.333333 0 0 1-42.666667 73.898667L554.666667 963.306667a85.333333 85.333333 0 0 1-85.333334 0L142.506667 774.592a85.333333 85.333333 0 0 1-42.666667-73.898667v-377.386666a85.333333 85.333333 0 0 1 42.666667-73.898667z m42.666667 73.898667L185.173333 323.306667v377.386666L512 889.408l326.826667-188.714667v-377.386666L512 134.592zM512 341.333333a170.666667 170.666667 0 1 1 0 341.333334 170.666667 170.666667 0 0 1 0-341.333334z m0 85.333334a85.333333 85.333333 0 1 0 0 170.666666 85.333333 85.333333 0 0 0 0-170.666666z"
+                        fill="#999"
+                        p-id="1656"
+                    ></path>
+                </svg>
+                <div
+                    id="settings"
+                    :style="'opacity: ' + (isSettingsOpen ? 1 : 0) + '; pointer-events:' + (isSettingsOpen ? 'all' : 'none') + ';'"
+                >
+                    <div
+                        class="settings-overlay"
+                        @click="isSettingsOpen = false"
+                    ></div>
+                    <div
+                        class="settings-panel"
+                        :style="'transform: translate(-50%, -0%) rotateZ(' + (isSettingsOpen ? 0 : -2.5) + 'deg) scale(' + (isSettingsOpen ? 1 : 0.8) + ');'"
+                    >
+                        <h2>设置</h2>
+                        <div class="setting-item">
+                            <div class="ios-toggle">
+                                <div class="toggle-label">
+                                    <span class="toggle-title">启用随机盐</span>
+                                    <span class="toggle-subtitle"
+                                        >提高安全性，但随机密钥保存在本地，仅在本机可读<br />（或通过导入导出转移至其他设备）</span
+                                    >
+                                </div>
+                                <div
+                                    class="toggle-container"
+                                    @click="saveSetting('needRandomSalt', !needRandomSalt)"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        v-model="needRandomSalt"
+                                        id="randomSaltToggle"
+                                        class="ios-toggle-checkbox"
+                                        hidden="hidden"
+                                    />
+                                    <label
+                                        for="randomSaltToggle"
+                                        class="ios-toggle-label"
+                                    >
+                                        <span class="ios-toggle-handle"></span>
+                                        <span class="ios-toggle-track"></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="setting-item">
+                            <label>数据库状态</label>
+                            <div class="status-list">
+                                <div
+                                    :class="['status', successed.db ? 'success' : 'error']"
+                                >
+                                    {{ successed.db ? '✓' : '✗' }} 本地数据
+                                </div>
+                                <div
+                                    :class="['status', successed.cloud ? 'success' : 'error']"
+                                >
+                                    {{ successed.cloud ? '✓' : '✗' }} 云端数据
+                                </div>
+                                <div
+                                    :class="['status', user ? 'success' : 'error']"
+                                >
+                                    {{ user ? '✓' : '✗' }} {{user}}
+                                </div>
+                                <div
+                                    :class="['status', needRandomSalt ? 'success' : 'error']"
+                                >
+                                    {{ needRandomSalt ? '✓' : '✗' }} 随机盐
+                                </div>
+                            </div>
+                        </div>
+                        <div class="setting-actions">
+                            <button @click="clearAllData" class="btn-danger">
+                                清除所有数据
+                            </button>
+                            <div class="setting-actions row">
+                                <button
+                                    @click="exportData"
+                                    class="btn-secondary"
+                                >
+                                    导出数据
+                                </button>
+                                <button
+                                    @click="importData"
+                                    class="btn-secondary"
+                                >
+                                    导入数据
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <h1>P</h1>
+                <span class="darkstring">assword?</span>
+                <h1>S</h1>
+                <span class="darkstring">upply</span>
+                <h1>Y</h1>
+                <span class="darkstring">ourself!</span>
+                <input placeholder="名称…" v-model="name" id="name-input" />
+                <div id="names-selector" v-if="names.length > 0">
+                    <div class="names-options" v-for="item in names" @click="(name = item)">{{item}}</div>
+                </div>
+                <input placeholder="调味剂…" v-model="salt" type="password" />
+                <input type="button" value="确认" @click="hash" />
+                <textarea placeholder="密码…" v-model="pwd"></textarea>
+                <input type="button" value="剪切" @click="copy" />
+            </div>
+        </div>
+    </body>
+    <script src="js/vue.js"></script>
+    <script src="js/axios.js"></script>
+    <script src="js/lib.js"></script>
+    <script src="js/index.js"></script>
+</html>

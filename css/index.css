@@ -21,6 +21,7 @@ body,
     outline: none;
     user-select: none;
     transition: all 400ms;
+    scrollbar-width: none;
 }
 
 #app {

@@ -47,27 +47,26 @@
                                 <div class="toggle-label">
                                     <span class="toggle-title">启用随机盐</span>
                                     <span class="toggle-subtitle"
-                                        >提高安全性，但随机密钥保存在本地，仅在本机可读<br />（或通过导入导出转移至其他设备）</span
+                                        >提高安全性，但随机密钥保存在本地，仅在本机可读（或通过导入导出转移至其他设备）</span
                                     >
                                 </div>
-                                <div
-                                    class="toggle-container"
-                                    @click="saveSetting('needRandomSalt', !needRandomSalt)"
-                                >
-                                    <input
-                                        type="checkbox"
-                                        v-model="needRandomSalt"
-                                        id="randomSaltToggle"
-                                        class="ios-toggle-checkbox"
-                                        hidden="hidden"
-                                    />
-                                    <label
-                                        for="randomSaltToggle"
-                                        class="ios-toggle-label"
+                                <div class="toggle-container" @click="toggleRandomSalt">
+                                    <div class="ios-toggle-track" :class="{ on: needRandomSalt }"></div>
+                                    <div class="ios-toggle-handle" :class="{ on: needRandomSalt }"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="setting-item">
+                            <div class="ios-toggle">
+                                <div class="toggle-label">
+                                    <span class="toggle-title">云同步</span>
+                                    <span class="toggle-subtitle"
+                                        >开启时登录并将站点名称备份到云端；关闭后不再上传。密码与随机盐永不上传。</span
                                     >
-                                        <span class="ios-toggle-handle"></span>
-                                        <span class="ios-toggle-track"></span>
-                                    </label>
+                                </div>
+                                <div class="toggle-container" @click="toggleCloudSync">
+                                    <div class="ios-toggle-track" :class="{ on: cloudSyncEnabled }"></div>
+                                    <div class="ios-toggle-handle" :class="{ on: cloudSyncEnabled }"></div>
                                 </div>
                             </div>
                         </div>
@@ -87,7 +86,7 @@
                                 <div
                                     :class="['status', user ? 'success' : 'error']"
                                 >
-                                    {{ user ? '✓' : '✗' }} {{user}}
+                                    {{ user ? '✓ 已登录' : '✗ 未登录' }}
                                 </div>
                                 <div
                                     :class="['status', needRandomSalt ? 'success' : 'error']"
@@ -123,14 +122,85 @@
                 <span class="darkstring">upply</span>
                 <h1>Y</h1>
                 <span class="darkstring">ourself!</span>
-                <input placeholder="名称…" v-model="name" id="name-input" />
-                <div id="names-selector" v-if="names.length > 0">
-                    <div class="names-options" v-for="item in names" @click="(name = item)">{{item}}</div>
+                <input
+                    placeholder="名称…"
+                    v-model="name"
+                    id="name-input"
+                    @focus="namesOpen = true"
+                    @click="namesOpen = true"
+                    @blur="onNameBlur"
+                    @input="activeSuggestion = -1"
+                    @keydown.enter.prevent="onNameEnter"
+                    @keydown.esc="namesOpen = false"
+                    @keydown.down.prevent="moveSuggestion(1)"
+                    @keydown.up.prevent="moveSuggestion(-1)"
+                />
+                <div
+                    id="names-selector"
+                    v-if="filteredNames.length > 0"
+                    :class="{ open: namesOpen }"
+                    @mousedown.prevent
+                >
+                    <div
+                        v-for="(item, index) in filteredNames"
+                        :key="item"
+                        :class="['names-options', { active: index === activeSuggestion }]"
+                        @mouseenter="activeSuggestion = index"
+                        @click="selectName(item)"
+                    >
+                        <span class="name-option-label">{{ item }}</span>
+                        <span class="name-option-actions">
+                            <button
+                                class="name-action"
+                                title="重命名"
+                                @click.stop="renameName(item)"
+                            >✎</button>
+                            <button
+                                class="name-action danger"
+                                title="删除"
+                                @click.stop="deleteName(item)"
+                            >✕</button>
+                        </span>
+                    </div>
                 </div>
-                <input placeholder="调味剂…" v-model="salt" type="password" />
-                <input type="button" value="确认" @click="hash" />
-                <textarea placeholder="密码…" v-model="pwd"></textarea>
+                <input
+                    placeholder="调味剂…"
+                    v-model="salt"
+                    type="password"
+                    @keydown.enter.prevent="generatePassword"
+                />
+                <input type="button" value="确认" @click="generatePassword" />
+                <textarea
+                    placeholder="密码…"
+                    v-model="pwd"
+                    @keydown.enter.prevent="copy"
+                ></textarea>
                 <input type="button" value="剪切" @click="copy" />
+            </div>
+            <div id="dialog" v-if="dialog.show">
+                <div class="dialog-overlay" @click="closeDialog(null)"></div>
+                <div class="dialog-panel">
+                    <h3>{{ dialog.title }}</h3>
+                    <p>{{ dialog.message }}</p>
+                    <input
+                        v-if="dialog.type === 'prompt'"
+                        v-model="dialog.value"
+                        :placeholder="dialog.placeholder"
+                        ref="dialogInput"
+                        @keyup.enter="closeDialog(dialog.value)"
+                    />
+                    <div class="dialog-actions">
+                        <button
+                            v-if="dialog.type !== 'alert'"
+                            class="btn-secondary"
+                            @click="closeDialog(null)"
+                        >{{ dialog.cancelText }}</button>
+                        <button
+                            class="btn-primary"
+                            @click="closeDialog(dialog.type === 'prompt' ? dialog.value : true)"
+                        >{{ dialog.okText }}</button>
+                    </div>
+                </div>
             </div>
         </div>
     </body>

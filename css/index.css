@@ -177,14 +177,6 @@ input[type="button"]:active {
     margin-right: 10px;
 }
 
-.setting-desc {
-    font-size: 0.9em;
-    color: var(--c);
-    margin-top: 8px;
-    line-height: 1.4;
-    opacity: 0.8;
-}
-
 .status-list {
     display: flex;
     flex-wrap: wrap;
@@ -284,87 +276,6 @@ svg:active {
     transform: rotate(90deg);
 }
 
-.apple-switch {
-    position: relative;
-    display: inline-block;
-    width: 51px;
-    height: 31px;
-    margin-right: 12px;
-}
-
-.apple-switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.apple-slider {
-    position: absolute;
-
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: var(--bc1);
-    border-radius: 34px;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-.apple-slider:before {
-    position: absolute;
-    content: "";
-    height: 27px;
-    width: 27px;
-    left: 2px;
-    bottom: 2px;
-    background-color: var(--c0);
-    border-radius: 50%;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-input:checked + .apple-slider {
-    background-color: #34c759; /* 苹果绿色 */
-    box-shadow: 0 0 8px rgba(52, 199, 89, 0.5);
-}
-
-input:checked + .apple-slider:before {
-    transform: translateX(20px);
-    background-color: white;
-}
-
-/* 开关容器 */
-.switch-container {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.switch-container:last-child {
-    border-bottom: none;
-}
-
-.switch-content {
-    flex: 1;
-}
-
-.switch-label {
-    font-weight: 500;
-    color: var(--c0);
-    font-size: 16px;
-    margin-bottom: 4px;
-    display: block;
-}
-
-.switch-description {
-    font-size: 13px;
-    color: var(--c);
-    line-height: 1.4;
-    opacity: 0.8;
-    margin-top: 2px;
-}
-
 .ios-toggle {
     display: flex;
     justify-content: space-between;
@@ -399,6 +310,7 @@ input:checked + .apple-slider:before {
     min-width: 51px;
     height: 31px;
     flex-shrink: 0;
+    cursor: pointer;
 }
 
 /* iOS 切换开关轨道 */
@@ -428,65 +340,91 @@ input:checked + .apple-slider:before {
     z-index: 2;
 }
 
-.ios-toggle-checkbox {
-  display: none;
+/* 开启状态：由 Vue 的 .on 类驱动 */
+.ios-toggle-track.on {
+    background-color: #4cd964;
 }
 
-/* 选中状态的轨道颜色 */
-.ios-toggle-checkbox:checked + .ios-toggle-label .ios-toggle-track {
-    background-color: #4cd964; /* iOS 绿色 */
-    opacity: 1;
-}
-
-/* 选中状态的手柄位置 */
-.ios-toggle-checkbox:checked + .ios-toggle-label .ios-toggle-handle {
+.ios-toggle-handle.on {
     transform: translateX(20px);
     box-shadow:
         0 2px 4px rgba(0, 0, 0, 0.2),
         0 0 1px rgba(0, 0, 0, 0.1);
 }
 
-/* 禁用状态 */
-.ios-toggle-checkbox:disabled + .ios-toggle-label .ios-toggle-track {
-    background-color: var(--bc);
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.ios-toggle-checkbox:disabled + .ios-toggle-label .ios-toggle-handle {
-    background-color: #f0f0f0;
-    box-shadow: none;
-}
-
-/* 点击效果 */
-.ios-toggle-label:active .ios-toggle-handle {
+.toggle-container:active .ios-toggle-handle {
     transform: scale(0.95);
 }
 
-.ios-toggle-checkbox:checked + .ios-toggle-label:active .ios-toggle-handle {
+.toggle-container:active .ios-toggle-handle.on {
     transform: translateX(20px) scale(0.95);
 }
 
-/* 切换容器的点击区域 */
-.ios-toggle-label {
+/* ---------- 自定义对话框（替代 alert / confirm / prompt） ---------- */
+#dialog {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dialog-overlay {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-
-    z-index: 3;
+    background-color: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(2px);
 }
 
-/* 悬停效果 */
-@media (hover: hover) {
-    .toggle-container:hover .ios-toggle-track {
-        background-color: var(--c);
-    }
+.dialog-panel {
+    position: relative;
+    width: 85%;
+    max-width: 420px;
+    background-color: var(--bc0);
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    color: var(--c);
+}
 
-    .ios-toggle-checkbox:checked + .ios-toggle-label:hover .ios-toggle-track {
-        background-color: #3dc753; /* 稍微深一点的绿色 */
-    }
+.dialog-panel h3 {
+    margin: 0 0 12px;
+    text-align: center;
+    color: var(--c0);
+    text-shadow: 0 0 5px var(--c0);
+}
+
+.dialog-panel p {
+    margin: 0 0 18px;
+    line-height: 1.6;
+    white-space: pre-line;
+    font-size: 95%;
+}
+
+.dialog-panel input {
+    width: calc(100% - 30px);
+    margin-bottom: 18px;
+}
+
+.dialog-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.dialog-actions button {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 20px;
+    font-weight: 500;
 }
 
 
@@ -502,10 +440,11 @@ input:checked + .apple-slider:before {
   padding: 10px;
   min-width: 25%;
   max-width: 90%;
-  max-height: 40px;
+  max-height: 240px;
+  z-index: 10;
 }
 
-#name-input:focus + #names-selector, #names-selector:active {
+#names-selector.open {
   opacity: 1;
   pointer-events: all;
   transform: translate(15px, -15px);
@@ -514,16 +453,54 @@ input:checked + .apple-slider:before {
 }
 
 .names-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin: 5px;
+  padding: 4px 10px;
   border-radius: 20px;
   text-shadow: 0 0 5px var(--c);
   color: var(--c);
   font-size: 90%;
+  cursor: pointer;
 }
 
-.names-options:active {
-  font-size: 100%;
+.names-options.active,
+.names-options:hover {
   color: var(--c0);
   text-shadow: 0 0 5px var(--c0);
-  font-weight: 600;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.name-option-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name-option-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.name-action {
+  border: none;
+  background: transparent;
+  color: var(--c);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-size: 100%;
+}
+
+.name-action:hover {
+  background-color: var(--bc0);
+  color: var(--c0);
+}
+
+.name-action.danger:hover {
+  color: #f44336;
 }

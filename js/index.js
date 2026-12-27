@@ -1,3 +1,5 @@
+const CLOUD_URL = "https://psy.rngoodday.dpdns.org/backup";
+
 const app = new Vue({
 	el: "#app",
 	data: {
@@ -15,65 +17,168 @@ const app = new Vue({
 			cloud: false,
 		},
 		needRandomSalt: false,
+		cloudSyncEnabled: false,
 		loading: false,
 		isSettingsOpen: false,
 		names: DEFAULT_APP_NAMES,
+		namesOpen: false,
+		activeSuggestion: -1,
 		user: "",
+		dialog: {
+			show: false,
+			type: "alert",
+			title: "提示",
+			message: "",
+			value: "",
+			placeholder: "",
+			okText: "确定",
+			cancelText: "取消",
+			resolver: null,
+		},
 	},
 	created() {
+		try {
+			this.names = JSON.parse(
+				localStorage.NAMES || JSON.stringify(DEFAULT_APP_NAMES),
+			);
+			if (!Array.isArray(this.names)) this.names = [];
+		} catch (e) {
+			console.warn("读取本地名称失败:", e);
+			this.names = [];
+		}
 		this.initDb();
-		this.names = JSON.parse(
-			localStorage.NAMES || JSON.stringify(DEFAULT_APP_NAMES),
-		);
+	},
+	mounted() {
+		window.addEventListener("keydown", this.onKeydown);
+	},
+	beforeDestroy() {
+		window.removeEventListener("keydown", this.onKeydown);
+	},
+	computed: {
+		// 输入名称时按子串联想已有平台
+		filteredNames() {
+			const q = (this.name || "").toLowerCase().trim();
+			if (!q) return this.names;
+			return this.names.filter((item) => item.toLowerCase().includes(q));
+		},
 	},
 	methods: {
-		async sync() {
-			this.user = localStorage.USER;
-			while (!this.user) {
-				this.user = prompt("您尚未登录账号，请输入您的电话号码：");
-				localStorage.USER = this.user;
-			}
-			this.setSuccessed("cloud", false);
-			console.log("正在获取数据…");
-			const headers = {
-				"Content-Type": "application/json",
-			};
-			const url = "https://psy.rngoodday.dpdns.org/backup";
-			try {
-				const getRes = await axios({
-					url: url,
-					method: "POST",
-					headers: headers,
-					data: {
-						id: await hash(this.user),
-						action: "get",
-					},
+		// ---------- 自定义对话框，替代原生 alert / confirm / prompt ----------
+		showDialog(options) {
+			return new Promise((resolve) => {
+				this.dialog = {
+					show: true,
+					type: options.type || "alert",
+					title: options.title || "提示",
+					message: options.message || "",
+					value: options.value || "",
+					placeholder: options.placeholder || "",
+					okText: options.okText || "确定",
+					cancelText: options.cancelText || "取消",
+					resolver: resolve,
+				};
+				this.$nextTick(() => {
+					const input = this.$refs.dialogInput;
+					if (input) input.focus();
 				});
-				const getData = getRes.data;
-				console.log("获取成功！", getData);
-				this.names = merge(this.names, getData.name);
-			} catch (e) {
-				console.log(e);
+			});
+		},
+		showAlert(message, title = "提示") {
+			return this.showDialog({ type: "alert", title, message });
+		},
+		showConfirm(message, title = "确认") {
+			return this.showDialog({ type: "confirm", title, message });
+		},
+		showPrompt(message, title = "输入", value = "", placeholder = "") {
+			return this.showDialog({
+				type: "prompt",
+				title,
+				message,
+				value,
+				placeholder,
+			});
+		},
+		closeDialog(result) {
+			if (!this.dialog.show) return;
+			const resolve = this.dialog.resolver;
+			this.dialog.show = false;
+			this.dialog.resolver = null;
+			if (resolve) resolve(result);
+		},
+		onKeydown(event) {
+			if (!this.dialog.show) return;
+			if (event.key === "Escape") {
+				this.closeDialog(null);
+			} else if (event.key === "Enter" && this.dialog.type !== "prompt") {
+				// prompt 的输入框自己处理回车，这里只处理 alert / confirm
+				event.preventDefault();
+				this.closeDialog(true);
 			}
+		},
+
+		async sync() {
+			const id = localStorage.CLOUD_ID;
+			if (!this.cloudSyncEnabled || !id) {
+				this.setSuccessed("cloud", false);
+				this.user = "";
+				return;
+			}
+			this.user = "已登录";
+			this.setSuccessed("cloud", false);
+			const headers = { "Content-Type": "application/json" };
 
 			try {
-				const saveRes = await axios({
-					url: url,
+				const getRes = await axios({
+					url: CLOUD_URL,
 					method: "POST",
 					headers: headers,
+					data: { id: id, action: "get" },
+				});
+				const remote = getRes.data;
+				const remoteNames =
+					remote && Array.isArray(remote.name)
+						? remote.name.filter(
+								(n) => typeof n === "string" && n.length > 0,
+							)
+						: [];
+				this.names = merge(this.names, remoteNames);
+				localStorage.NAMES = JSON.stringify(this.names);
+				console.log("云端获取成功", remote);
+			} catch (e) {
+				console.warn("云端获取失败（保留本地名称）:", e);
+			}
+
+			// 只有备份真正写入才算同步成功，避免失败时误报 ✓
+			this.setSuccessed("cloud", await this.pushNames());
+		},
+
+		// 仅把当前名称列表写入云端（不拉取，避免覆盖刚编辑的结果）
+		async pushNames() {
+			if (!this.cloudSyncEnabled || !localStorage.CLOUD_ID) return false;
+			try {
+				const res = await axios({
+					url: CLOUD_URL,
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
 					data: {
-						id: await hash(this.user),
+						id: localStorage.CLOUD_ID,
 						action: "save",
 						name: this.names,
 					},
 				});
-				const saveData = saveRes.data;
-				console.log("保存成功！", saveData);
+				console.log("云端保存成功", res.data);
+				return true;
 			} catch (e) {
-				console.log(e);
+				console.error("云端保存失败:", e);
+				return false;
 			}
+		},
 
-			this.setSuccessed("cloud", true);
+		// 本地保存名称列表，并在开启云同步时推送
+		async persistNames() {
+			localStorage.NAMES = JSON.stringify(this.names);
+			if (!this.cloudSyncEnabled || !localStorage.CLOUD_ID) return;
+			this.setSuccessed("cloud", await this.pushNames());
 		},
 
 		// 初始化数据库
@@ -81,11 +186,15 @@ const app = new Vue({
 			this.setSuccessed("db", false);
 			let req = indexedDB.open("psy", 4); // 版本升级，支持存储随机盐
 
-			req.onsuccess = (event) => {
+			req.onsuccess = async (event) => {
 				this.db = event.target.result;
 				this.setSuccessed("db", true);
 				console.log("数据库初始化成功");
-				this.sync();
+				await this.loadSettings();
+				// 仅在用户主动开启后才连接云端，不再默认上传
+				if (this.cloudSyncEnabled && localStorage.CLOUD_ID) {
+					await this.sync();
+				}
 			};
 
 			req.onerror = (event) => {
@@ -112,12 +221,197 @@ const app = new Vue({
 					console.log("创建设置存储");
 				}
 			};
-			this.loadSettings();
 		},
 
 		// 统一设置成功状态
 		setSuccessed(type, value) {
 			this.$set(this.successed, type, value);
+		},
+
+		async toggleRandomSalt() {
+			const next = !this.needRandomSalt;
+			try {
+				await this.saveSetting("needRandomSalt", next);
+				this.needRandomSalt = next;
+			} catch (e) {
+				await this.showAlert("保存设置失败：" + e.message, "设置");
+			}
+		},
+
+		async toggleCloudSync() {
+			if (this.loading) return;
+
+			if (this.cloudSyncEnabled) {
+				const ok = await this.showConfirm(
+					"关闭后将不再上传站点名称。是否继续？",
+					"关闭云同步",
+				);
+				if (!ok) return;
+				this.cloudSyncEnabled = false;
+				this.user = "";
+				this.setSuccessed("cloud", false);
+				try {
+					await this.saveSetting("cloudSyncEnabled", false);
+				} catch (e) {
+					console.warn("保存云同步设置失败:", e);
+				}
+				return;
+			}
+
+			const phone = await this.showPrompt(
+				"请输入您的电话号码，用于生成云端备份标识。号码本身不会上传，仅本地保存其哈希。",
+				"云同步登录",
+				"",
+				"电话号码",
+			);
+			if (phone === null) return;
+			const trimmed = String(phone).trim();
+			if (!trimmed) {
+				await this.showAlert("电话号码不能为空", "登录失败");
+				return;
+			}
+
+			this.loading = true;
+			try {
+				const id = await hash(trimmed);
+				localStorage.CLOUD_ID = id;
+				localStorage.removeItem("USER"); // 清理旧版本明文手机号
+				this.cloudSyncEnabled = true;
+				await this.saveSetting("cloudSyncEnabled", true);
+				await this.sync();
+			} catch (e) {
+				console.error("云同步登录失败:", e);
+				await this.showAlert("云同步登录失败：" + e.message, "登录失败");
+			} finally {
+				this.loading = false;
+			}
+		},
+
+		// ---------- 平台名称联想 / 重命名 / 删除 ----------
+		onNameBlur() {
+			// 给下拉里的按钮留出点击时间
+			setTimeout(() => {
+				this.namesOpen = false;
+				this.activeSuggestion = -1;
+			}, 150);
+		},
+		onNameEnter() {
+			if (
+				this.activeSuggestion >= 0 &&
+				this.activeSuggestion < this.filteredNames.length
+			) {
+				this.selectName(this.filteredNames[this.activeSuggestion]);
+			} else {
+				this.generatePassword();
+			}
+		},
+		moveSuggestion(step) {
+			const total = this.filteredNames.length;
+			if (!total) return;
+			this.activeSuggestion =
+				(this.activeSuggestion + step + total) % total;
+		},
+		selectName(item) {
+			this.name = item;
+			this.namesOpen = false;
+			this.activeSuggestion = -1;
+		},
+		async renameName(oldName) {
+			const answer = await this.showPrompt(
+				"输入新的平台名称：",
+				"重命名平台",
+				oldName,
+				"新名称",
+			);
+			if (answer === null) return;
+			const next = String(answer).toLowerCase().trim();
+			if (!next) {
+				await this.showAlert("名称不能为空", "重命名失败");
+				return;
+			}
+			if (next === String(oldName).toLowerCase()) return;
+			if (this.names.some((n) => n.toLowerCase() === next)) {
+				await this.showAlert("该平台名称已存在", "重命名失败");
+				return;
+			}
+
+			const index = this.names.indexOf(oldName);
+			if (index < 0) return;
+			this.names.splice(index, 1, next);
+
+			try {
+				// 保留原始派生名作为别名：重命名只改显示名，不改变生成的密码
+				const base = (await this.getSetting("alias_" + oldName, null)) || oldName;
+				await this.saveSetting("alias_" + next, base);
+				await this.deleteSetting("alias_" + oldName);
+			} catch (e) {
+				console.error("保存名称别名失败:", e);
+				await this.showAlert("保存名称别名失败：" + e.message, "重命名失败");
+			}
+
+			if (this.name.toLowerCase().trim() === oldName) this.name = next;
+			await this.persistNames();
+			this.activeSuggestion = -1;
+		},
+		async deleteName(name) {
+			const ok = await this.showConfirm(
+				`确定删除平台「${name}」吗？\n其本地随机盐和密码指纹会一并删除，此操作不可撤销。`,
+				"删除平台",
+			);
+			if (!ok) return;
+
+			const index = this.names.indexOf(name);
+			if (index < 0) return;
+			this.names.splice(index, 1);
+
+			try {
+				// 别名指向真正的派生名，随机盐/指纹/别名本身都要清掉
+				const base = (await this.getSetting("alias_" + name, null)) || name;
+				await this.deletePsy(base);
+				await this.deleteSetting("verify_" + base);
+				await this.deleteSetting("alias_" + name);
+			} catch (e) {
+				console.error("删除平台数据失败:", e);
+			}
+
+			if (this.name.toLowerCase().trim() === name) {
+				this.name = "";
+				this.salt = "";
+				this.pwd = "";
+				this.data = "";
+			}
+			await this.persistNames();
+			this.activeSuggestion = -1;
+		},
+		async deletePsy(name) {
+			if (!this.db) await this.waitForDb();
+			return new Promise((resolve, reject) => {
+				try {
+					const request = this.db
+						.transaction(["psys"], "readwrite")
+						.objectStore("psys")
+						.delete(name);
+					request.onsuccess = () => resolve();
+					request.onerror = () => reject(request.error);
+				} catch (e) {
+					reject(e);
+				}
+			});
+		},
+		async deleteSetting(key) {
+			if (!this.db) await this.waitForDb();
+			return new Promise((resolve, reject) => {
+				try {
+					const request = this.db
+						.transaction(["settings"], "readwrite")
+						.objectStore("settings")
+						.delete(key);
+					request.onsuccess = () => resolve();
+					request.onerror = () => reject(request.error);
+				} catch (e) {
+					reject(e);
+				}
+			});
 		},
 
 		// 获取设置项
@@ -286,21 +580,27 @@ const app = new Vue({
 			});
 		},
 
-		// 主哈希函数
-		async hash() {
+		// 生成密码（改名以避免与 lib.js 的全局 hash() 混淆）
+		async generatePassword() {
 			if (this.loading) return;
 
 			this.loading = true;
 			this.setSuccessed("hash", false);
 
 			try {
-				const name = this.name.toLowerCase().trim();
-				if (!name) {
+				const displayName = this.name.toLowerCase().trim();
+				if (!displayName) {
 					this.pwd = "请输入名称";
 					return;
 				}
-				if (!this.names.includes(name)) this.names.push(name);
-				localStorage.NAMES = JSON.stringify(this.names);
+				if (!this.names.includes(displayName)) {
+					this.names.push(displayName);
+					await this.persistNames();
+				}
+				// 重命名后的平台沿用原始派生名，保证密码不变
+				const name =
+					(await this.getSetting("alias_" + displayName, null)) ||
+					displayName;
 				const splited = split(name);
 
 				// 获取或生成 pepper
@@ -345,25 +645,26 @@ const app = new Vue({
 					pepper: splited[2].substring(0, 8) + "...",
 				});
 
-				this.setSuccessed("hash", false);
 				const hashed = await hash(this.data, this.data);
-				const verify = await hash(this.pwd, this.pwd);
-				if (localStorage.PWD && localStorage.PWD !== verify) {
-					console.warn(
-						"警告: 当前密码与上次密码不一致，可能是输入错误或数据被篡改。",
+
+				// verify：按名称记录“生成密码”的指纹。若与上次不同，
+				// 很可能是名称 / 调味剂 / 随机盐输错，提醒用户确认而不是静默覆盖。
+				const fingerprint = await hash(hashed, hashed);
+				const verifyKey = "verify_" + name;
+				const previous = await this.getSetting(verifyKey, null);
+				if (previous && previous !== fingerprint) {
+					const ok = await this.showConfirm(
+						"本次生成的密码与上次记录不同，请检查名称、调味剂和随机盐是否输入正确。\n\n是否使用新密码并更新记录？",
+						"密码不一致",
 					);
-					if (
-						confirm(
-							"警告: 当前密码与上次密码不一致，可能是输入错误或数据被篡改。是否继续？",
-						)
-					) {
-						localStorage.PWD = verify;
-					} else {
-                        return;
-                    }
-				} else {
-                    localStorage.PWD = verify;
-                }
+					if (!ok) return;
+				}
+				try {
+					await this.saveSetting(verifyKey, fingerprint);
+				} catch (error) {
+					console.warn("保存密码指纹失败:", error);
+				}
+
 				this.pwd = hashed;
 				this.setSuccessed("hash", true);
 			} catch (error) {
@@ -381,6 +682,8 @@ const app = new Vue({
 			this.pwd = "";
 			this.data = "";
 			this.names = [];
+			this.namesOpen = false;
+			this.activeSuggestion = -1;
 
 			for (let key in this.successed) {
 				this.setSuccessed(key, false);
@@ -400,12 +703,20 @@ const app = new Vue({
 
 		async loadSettings() {
 			try {
-				const savedNeedRandomSalt = await this.getSetting(
-					"needRandomSalt",
-					false,
-				);
-				this.needRandomSalt = savedNeedRandomSalt;
-				console.log("加载设置: needRandomSalt =", this.needRandomSalt);
+				const [savedNeedRandomSalt, savedCloudSync] = await Promise.all([
+					this.getSetting("needRandomSalt", false),
+					this.getSetting("cloudSyncEnabled", false),
+				]);
+				this.needRandomSalt = !!savedNeedRandomSalt;
+				this.cloudSyncEnabled = !!savedCloudSync;
+				this.user =
+					this.cloudSyncEnabled && localStorage.CLOUD_ID
+						? "已登录"
+						: "";
+				console.log("加载设置:", {
+					随机盐: this.needRandomSalt,
+					云同步: this.cloudSyncEnabled,
+				});
 			} catch (error) {
 				console.error("加载设置失败:", error);
 			}
@@ -413,35 +724,31 @@ const app = new Vue({
 
 		// 清除所有数据
 		async clearAllData() {
-			if (
-				!confirm(
-					"确定要清除所有数据吗？这将删除所有已保存的站点信息和设置。此操作不可撤销。",
-				)
-			) {
-				return;
-			}
+			const ok = await this.showConfirm(
+				"确定要清除所有数据吗？这将删除所有已保存的站点信息、密码指纹和设置，且不可撤销。",
+				"清除所有数据",
+			);
+			if (!ok) return;
 
 			try {
 				if (!this.db) {
 					await this.waitForDb();
 				}
 
-				// 清除 psys 表
 				await this.clearObjectStore("psys");
-
-				// 清除 settings 表
 				await this.clearObjectStore("settings");
 				localStorage.clear();
 
-				// 重置内存中的状态
 				this.needRandomSalt = false;
+				this.cloudSyncEnabled = false;
+				this.user = "";
 				this.reset();
+				this.setSuccessed("cloud", false);
 
-				alert("数据已清除");
-				console.log("所有数据已清除");
+				await this.showAlert("数据已清除", "完成");
 			} catch (error) {
 				console.error("清除数据失败:", error);
-				alert("清除数据失败: " + error.message);
+				await this.showAlert("清除数据失败: " + error.message, "错误");
 			}
 		},
 
@@ -482,7 +789,7 @@ const app = new Vue({
 				// 获取所有设置
 				const settings = await this.getAllSettings();
 
-				const exportData = {
+				const payload = {
 					version: 1,
 					exportDate: new Date().toISOString(),
 					sites: sites,
@@ -491,11 +798,12 @@ const app = new Vue({
 					appInfo: {
 						name: "PSY Password Manager",
 						needRandomSalt: this.needRandomSalt,
+						cloudSyncEnabled: this.cloudSyncEnabled,
 					},
 				};
 
 				// 创建JSON字符串
-				const jsonString = JSON.stringify(exportData, null, 2);
+				const jsonString = JSON.stringify(payload, null, 2);
 
 				// 创建下载
 				const blob = new Blob([jsonString], {
@@ -513,31 +821,38 @@ const app = new Vue({
 				console.log("数据已导出");
 			} catch (error) {
 				console.error("导出数据失败:", error);
-				alert("导出数据失败: " + error.message);
+				await this.showAlert("导出数据失败: " + error.message, "错误");
 			}
 		},
 
 		async importData() {
-			try {
-				// 1. 创建文件输入元素
-				const fileInput = document.createElement("input");
-				fileInput.type = "file";
-				fileInput.accept = ".json,application/json";
-				fileInput.style.display = "none";
-				document.body.appendChild(fileInput);
+			const fileInput = document.createElement("input");
+			fileInput.type = "file";
+			fileInput.accept = ".json,application/json";
+			fileInput.style.display = "none";
+			document.body.appendChild(fileInput);
+			const MAX_SIZE = 5 * 1024 * 1024;
 
-				// 2. 等待用户选择文件
+			try {
+				// 1. 等待用户选择文件
 				const file = await new Promise((resolve, reject) => {
 					fileInput.onchange = (event) => {
-						const file = event.target.files[0];
-						if (!file) reject(new Error("未选择文件"));
-						resolve(file);
+						const picked = event.target.files[0];
+						if (!picked) reject(new Error("未选择文件"));
+						else resolve(picked);
 					};
 					fileInput.onerror = reject;
 					fileInput.click();
 				});
 
-				// 3. 读取文件内容
+				// 2. 先限制大小，再读取内容
+				if (file.size > MAX_SIZE) {
+					await this.showAlert(
+						"备份文件超过 5 MB，已拒绝导入。",
+						"导入失败",
+					);
+					return;
+				}
 				const fileContent = await new Promise((resolve, reject) => {
 					const reader = new FileReader();
 					reader.onload = (event) => resolve(event.target.result);
@@ -545,87 +860,152 @@ const app = new Vue({
 					reader.readAsText(file);
 				});
 
-				// 4. 解析JSON数据
-				const importData = JSON.parse(fileContent);
-
-				// 5. 验证数据格式
-				if (!this.validateImportData(importData)) {
-					alert("导入文件格式不正确");
+				// 3. 完整解析并校验，之后再询问是否覆盖，最后才写库
+				let payload;
+				try {
+					payload = JSON.parse(fileContent);
+				} catch (error) {
+					await this.showAlert(
+						"文件不是有效的 JSON： " + error.message,
+						"导入失败",
+					);
+					return;
+				}
+				if (!this.validateImportData(payload)) {
+					await this.showAlert(
+						"导入文件格式不正确或内容不完整，请确认使用本应用导出的备份。",
+						"导入失败",
+					);
 					return;
 				}
 
-				// 6. 确认导入（警告会覆盖现有数据）
-				if (
-					!confirm("警告：导入数据将覆盖现有的所有数据。是否继续？")
-				) {
-					return;
-				}
+				const ok = await this.showConfirm(
+					"警告：导入数据将覆盖现有的所有数据，此操作不可撤销。是否继续？",
+					"确认导入",
+				);
+				if (!ok) return;
 
-				// 7. 执行导入
-				await this.executeImport(importData);
-
-				// 8. 清理
-				document.body.removeChild(fileInput);
-
-				alert("数据导入成功");
-				console.log("数据导入完成");
-
-				// 9. 重新加载页面以更新状态
+				await this.executeImport(payload);
+				await this.showAlert("数据导入成功", "导入完成");
 				location.reload();
 			} catch (error) {
 				console.error("导入数据失败:", error);
-				alert("导入数据失败: " + error.message);
+				await this.showAlert("导入数据失败: " + error.message, "导入失败");
+			} finally {
+				if (fileInput.parentNode) {
+					document.body.removeChild(fileInput);
+				}
 			}
 		},
 
-		// 验证导入数据格式
+		// 验证导入数据格式：必须是本应用导出的完整结构
 		validateImportData(data) {
-			// 基本结构验证
-			if (!data || typeof data !== "object") return false;
-			if (data.appInfo.name !== "PSY Password Manager") return false;
+			if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+			if (!data.appInfo || data.appInfo.name !== "PSY Password Manager") {
+				return false;
+			}
+			if (
+				!Array.isArray(data.sites) ||
+				!Array.isArray(data.settings) ||
+				!Array.isArray(data.names)
+			) {
+				return false;
+			}
+			const LIMIT = 10000;
+			if (
+				data.sites.length > LIMIT ||
+				data.settings.length > LIMIT ||
+				data.names.length > LIMIT
+			) {
+				return false;
+			}
+			for (const site of data.sites) {
+				if (
+					!site ||
+					typeof site !== "object" ||
+					typeof site.name !== "string" ||
+					!site.name ||
+					typeof site.key !== "string"
+				) {
+					return false;
+				}
+			}
+			for (const setting of data.settings) {
+				if (
+					!setting ||
+					typeof setting !== "object" ||
+					typeof setting.key !== "string" ||
+					!setting.key
+				) {
+					return false;
+				}
+			}
+			for (const name of data.names) {
+				if (typeof name !== "string") return false;
+			}
 			return true;
 		},
 
-		// 执行实际导入操作
+		// 执行实际导入操作：清库与写入放在同一个事务中，失败时整体回滚
 		async executeImport(data) {
-			try {
-				if (!this.db) {
-					await this.waitForDb();
-				}
-
-				// 1. 清空现有数据
-				await this.clearObjectStore("psys");
-				await this.clearObjectStore("settings");
-
-				// 2. 导入站点数据
-				for (const site of data.sites) {
-					await this.addPsy(site);
-				}
-
-				// 3. 导入设置数据
-				for (const setting of data.settings) {
-					await this.saveSetting(setting.key, setting.value);
-				}
-
-				localStorage.NAMES = JSON.stringify(data.names);
-
-				// 4. 更新内存中的设置状态
-				const needRandomSaltSetting = data.settings.find(
-					(s) => s.key === "needRandomSalt",
-				);
-				this.names = data.names;
-				if (needRandomSaltSetting) {
-					this.needRandomSalt = needRandomSaltSetting.value;
-				}
-
-				console.log("导入完成:", {
-					站点数量: data.sites.length,
-					设置数量: data.settings.length,
-				});
-			} catch (error) {
-				console.error("执行导入时出错:", error);
-				throw error;
+			if (!this.db) {
+				await this.waitForDb();
 			}
+
+			return new Promise((resolve, reject) => {
+				let tx;
+				try {
+					tx = this.db.transaction(["psys", "settings"], "readwrite");
+					const sites = tx.objectStore("psys");
+					const settings = tx.objectStore("settings");
+
+					sites.clear();
+					for (const site of data.sites) {
+						sites.put({
+							name: site.name,
+							key: site.key,
+							created: site.created || new Date().toISOString(),
+							updated: new Date().toISOString(),
+						});
+					}
+
+					settings.clear();
+					for (const setting of data.settings) {
+						settings.put({
+							key: setting.key,
+							value: setting.value,
+							updated: new Date().toISOString(),
+						});
+					}
+				} catch (error) {
+					reject(error);
+					return;
+				}
+
+				tx.oncomplete = () => {
+					localStorage.NAMES = JSON.stringify(data.names);
+					this.names = data.names;
+					const saltSetting = data.settings.find(
+						(s) => s.key === "needRandomSalt",
+					);
+					const cloudSetting = data.settings.find(
+						(s) => s.key === "cloudSyncEnabled",
+					);
+					if (saltSetting) this.needRandomSalt = !!saltSetting.value;
+					if (cloudSetting) this.cloudSyncEnabled = !!cloudSetting.value;
+					this.user =
+						this.cloudSyncEnabled && localStorage.CLOUD_ID
+							? "已登录"
+							: "";
+					console.log("导入完成:", {
+						站点数量: data.sites.length,
+						设置数量: data.settings.length,
+					});
+					resolve();
+				};
+				tx.onerror = () => reject(tx.error || new Error("导入事务失败"));
+				tx.onabort = () => reject(tx.error || new Error("导入事务被中止"));
+			});
 		},
 
 		// 获取所有站点
@@ -683,10 +1063,21 @@ const app = new Vue({
 				}
 			});
 		},
-		copy() {
-			let text = document.querySelector("textarea");
-			text.select();
-			document.execCommand("cut");
+		async copy() {
+			const text = document.querySelector("textarea");
+			if (!text || !text.value) return;
+			try {
+				await navigator.clipboard.writeText(text.value);
+				this.pwd = "";
+			} catch (error) {
+				// 旧浏览器 / 非安全上下文下的降级方案
+				text.select();
+				if (document.execCommand("cut")) {
+					this.pwd = "";
+				} else {
+					await this.showAlert("复制失败，请手动复制", "提示");
+				}
+			}
 		},
 	},
 });
